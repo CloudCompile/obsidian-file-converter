@@ -1,0 +1,222 @@
+.file-converter-view {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 1rem 1.25rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  overflow-y: auto;
+}
+
+.fc-header h2 {
+  margin: 0 0 0.25rem;
+}
+
+.fc-subtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9em;
+}
+
+.fc-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.fc-step {
+  font-weight: 600;
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.fc-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 1em;
+}
+
+.fc-tabs {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.fc-tabs button,
+.fc-chip,
+.fc-small {
+  padding: 0.35rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.fc-tabs button.is-active,
+.fc-chip.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+
+.fc-tabs button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.fc-file-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 45vh;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+}
+
+.fc-file-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.55rem 0.7rem;
+  border: none;
+  border-bottom: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-normal);
+  text-align: left;
+  cursor: pointer;
+}
+
+.fc-file-row:last-child {
+  border-bottom: none;
+}
+
+.fc-file-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.fc-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fc-file-path {
+  color: var(--text-muted);
+  font-size: 0.8em;
+  flex-shrink: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fc-empty,
+.fc-hint {
+  color: var(--text-muted);
+  font-size: 0.85em;
+  padding: 0.3rem 0;
+}
+
+.fc-source-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.fc-source-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fc-source-meta {
+  color: var(--text-muted);
+  font-size: 0.8em;
+}
+
+.fc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.fc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.fc-field label {
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.fc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.25rem;
+}
+
+.fc-action {
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.fc-action.mod-cta {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+
+.fc-action:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.fc-status {
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  font-size: 0.9em;
+  word-break: break-word;
+}
+
+.fc-status.is-error {
+  border-color: var(--text-error);
+  color: var(--text-error);
+}
+
+.fc-device-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.fc-device-path {
+  font-size: 0.85em;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

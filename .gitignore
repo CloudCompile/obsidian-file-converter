@@ -1,0 +1,8 @@
+node_modules/
+*.log
+.DS_Store
+preview/preview.js
+preview/preview.css
+preview/shots/
+.capy-managed.json
+file-converter-*.zip
