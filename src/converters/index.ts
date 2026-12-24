@@ -2,7 +2,8 @@ import * as text from './text';
 import * as data from './data';
 import * as image from './image';
 import * as audio from './audio';
-import { IMAGE_MIME } from './image';
+import { IMAGE_MIME, IMAGE_TARGETS } from './image';
+import { textToPdf } from './pdf';
 
 export type ConversionKind = 'text' | 'image' | 'audio';
 
@@ -31,7 +32,6 @@ export function stemOf(name: string): string {
 }
 
 const IMAGE_SOURCES = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'svg'];
-const IMAGE_TARGETS = ['png', 'jpg', 'webp'];
 
 const core: Conversion[] = [
   {
@@ -119,6 +119,90 @@ const core: Conversion[] = [
     run: async (bytes) => encode(data.jsonToYaml(decode(bytes))),
   },
   {
+    from: ['md', 'markdown'],
+    to: 'pdf',
+    label: 'Markdown → PDF',
+    kind: 'text',
+    run: async (bytes) => textToPdf(text.markdownToPlainText(decode(bytes))),
+  },
+  {
+    from: ['txt', 'text'],
+    to: 'pdf',
+    label: 'Plain text → PDF',
+    kind: 'text',
+    run: async (bytes) => textToPdf(decode(bytes)),
+  },
+  {
+    from: ['html', 'htm'],
+    to: 'pdf',
+    label: 'HTML → PDF',
+    kind: 'text',
+    run: async (bytes) => textToPdf(text.htmlToPlainText(decode(bytes))),
+  },
+  {
+    from: ['txt', 'text'],
+    to: 'md',
+    label: 'Plain text → Markdown',
+    kind: 'text',
+    run: async (bytes) => encode(decode(bytes)),
+  },
+  {
+    from: ['csv'],
+    to: 'html',
+    label: 'CSV → HTML table',
+    kind: 'text',
+    run: async (bytes) => encode(data.csvToHtml(decode(bytes))),
+  },
+  {
+    from: ['tsv'],
+    to: 'html',
+    label: 'TSV → HTML table',
+    kind: 'text',
+    run: async (bytes) => encode(data.csvToHtml(decode(bytes))),
+  },
+  {
+    from: ['html', 'htm'],
+    to: 'csv',
+    label: 'HTML table → CSV',
+    kind: 'text',
+    run: async (bytes) => encode(data.htmlTableToCsv(decode(bytes))),
+  },
+  {
+    from: ['json'],
+    to: 'xml',
+    label: 'JSON → XML',
+    kind: 'text',
+    run: async (bytes) => encode(data.jsonToXml(decode(bytes))),
+  },
+  {
+    from: ['xml'],
+    to: 'json',
+    label: 'XML → JSON',
+    kind: 'text',
+    run: async (bytes) => encode(data.xmlToJson(decode(bytes))),
+  },
+  {
+    from: ['yaml', 'yml'],
+    to: 'json',
+    label: 'YAML → JSON',
+    kind: 'text',
+    run: async (bytes) => encode(data.yamlToJson(decode(bytes))),
+  },
+  {
+    from: ['yaml', 'yml'],
+    to: 'csv',
+    label: 'YAML → CSV',
+    kind: 'text',
+    run: async (bytes) => encode(data.jsonToCsv(data.yamlToJson(decode(bytes)))),
+  },
+  {
+    from: ['yaml', 'yml'],
+    to: 'html',
+    label: 'YAML → HTML table',
+    kind: 'text',
+    run: async (bytes) => encode(data.csvToHtml(data.jsonToCsv(data.yamlToJson(decode(bytes))))),
+  },
+  {
     from: ['*'],
     to: 'b64',
     label: 'Any file → Base64 text',
@@ -145,7 +229,7 @@ function base64Wrap(bytes: Uint8Array): string {
 const images: Conversion[] = [];
 for (const from of IMAGE_SOURCES) {
   for (const to of IMAGE_TARGETS) {
-    if (from === to || (from === 'jpeg' && to === 'jpg')) continue;
+    if (from === to || (from === 'jpeg' && to === 'jpg') || (to === 'svg' && from === 'svg')) continue;
     images.push({
       from: [from],
       to,

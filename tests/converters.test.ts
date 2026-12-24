@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { availableConversions, extensionOf, runConversion, stemOf } from '../src/converters';
-import { parseDelimited, csvToJson, jsonToCsv, jsonToYaml, detectDelimiter } from '../src/converters/data';
+import {
+  parseDelimited,
+  csvToJson,
+  jsonToCsv,
+  jsonToYaml,
+  jsonToXml,
+  yamlToJson,
+  csvToHtml,
+  detectDelimiter,
+} from '../src/converters/data';
+import { textToPdf } from '../src/converters/pdf';
 import { markdownToHtml, markdownToPlainText, plainTextToHtml } from '../src/converters/text';
 import { base64ToBytes, bytesToBase64 } from '../src/base64';
 import { encodeMp3, encodeWav, type PcmSource } from '../src/converters/audio';
@@ -97,6 +107,49 @@ describe('csv and json', () => {
     expect(yaml).toBe('title: Hello\ntags:\n  - a\n  - b\nnested:\n  count: 2\n  ok: true\n');
   });
 
+  it('parses a yaml subset into json', () => {
+    const yaml = `title: Demo
+count: 3
+enabled: true
+tags:
+  - alpha
+  - "beta gamma"
+owner:
+  name: Ada
+  role: admin
+items:
+  - name: one
+    value: 1
+  - name: two
+    value: 2
+`;
+    expect(JSON.parse(yamlToJson(yaml))).toEqual({
+      title: 'Demo',
+      count: 3,
+      enabled: true,
+      tags: ['alpha', 'beta gamma'],
+      owner: { name: 'Ada', role: 'admin' },
+      items: [
+        { name: 'one', value: 1 },
+        { name: 'two', value: 2 },
+      ],
+    });
+  });
+
+  it('turns json into xml', () => {
+    const xml = jsonToXml(JSON.stringify({ book: { title: 'Hi & bye', tags: ['a', 'b'] } }));
+    expect(xml).toContain('<title>Hi &amp; bye</title>');
+    expect(xml).toContain('<tags>a</tags>');
+    expect(xml).toContain('<tags>b</tags>');
+  });
+
+  it('turns csv into an html table', () => {
+    const html = csvToHtml('name,<b>x</b>\nAda,1\n');
+    expect(html).toContain('<th>name</th>');
+    expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
+    expect(html).toContain('<td>Ada</td>');
+  });
+
   it('rejects json that is not a table', () => {
     expect(() => jsonToCsv('"just a string"')).toThrow();
   });
@@ -106,6 +159,14 @@ describe('base64', () => {
   it('round-trips bytes', () => {
     const bytes = new Uint8Array([0, 1, 2, 250, 255, 128, 64]);
     expect(base64ToBytes(bytesToBase64(bytes))).toEqual(bytes);
+  });
+});
+
+describe('pdf output', () => {
+  it('writes a pdf that starts with a pdf header', async () => {
+    const pdf = await textToPdf('Hello world\n\n' + 'long line '.repeat(400));
+    expect(new TextDecoder().decode(pdf.subarray(0, 5))).toBe('%PDF-');
+    expect(pdf.length).toBeGreaterThan(500);
   });
 });
 

@@ -195,3 +195,278 @@ export function jsonToYaml(text: string): string {
   }
   return yamlLines(parsed, 0).join('\n') + '\n';
 }
+
+export function csvToHtml(text: string): string {
+  const rows = parseDelimited(text, detectDelimiter(text));
+  if (!rows.length) return '<!DOCTYPE html><html><body><p>(empty table)</p></body></html>\n';
+  const escape = (value: string) =>
+    value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const [header, ...body] = rows;
+  const head = `<tr>${header.map((cell) => `<th>${escape(cell)}</th>`).join('')}</tr>`;
+  const lines = body.map((row) => `<tr>${row.map((cell) => `<td>${escape(cell)}</td>`).join('')}</tr>`).join('\n');
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Table</title>
+<style>body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 60rem; } table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #d0d7de; padding: 0.4rem 0.6rem; text-align: left; } th { background: #f6f8fa; }</style>
+</head>
+<body>
+<table>
+<thead>${head}</thead>
+<tbody>
+${lines}
+</tbody>
+</table>
+</body>
+</html>
+`;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function xmlTagName(key: string): string {
+  const cleaned = key.trim().replace(/[^A-Za-z0-9_.-]+/g, '_').replace(/^[^A-Za-z_]+/, '_');
+  return cleaned || 'item';
+}
+
+function xmlBody(value: unknown, indent: string): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value !== 'object') return escapeXml(String(value));
+  const childIndent = `${indent}  `;
+  if (Array.isArray(value)) {
+    return value.map((item) => `\n${childIndent}<item>${xmlBody(item, childIndent)}</item>`).join('');
+  }
+  return Object.entries(value as Record<string, unknown>)
+    .map(([key, item]) => {
+      const tag = xmlTagName(key);
+      if (item === null || item === undefined) return `\n${childIndent}<${tag}/>`;
+      if (Array.isArray(item)) {
+        const repeated = item
+          .map((entry) => `\n${childIndent}<${tag}>${xmlBody(entry, childIndent)}</${tag}>`)
+          .join('');
+        return repeated;
+      }
+      if (typeof item === 'object') {
+        return `\n${childIndent}<${tag}>${xmlBody(item, childIndent)}\n${childIndent}</${tag}>`;
+      }
+      return `\n${childIndent}<${tag}>${escapeXml(String(item))}</${tag}>`;
+    })
+    .join('');
+}
+
+export function jsonToXml(text: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`That JSON could not be parsed: ${(error as Error).message}`);
+  }
+  const entries = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+    ? Object.entries(parsed as Record<string, unknown>)
+    : [['root', parsed] as [string, unknown]];
+  const rootTag = entries.length === 1 ? xmlTagName(entries[0][0]) : 'root';
+  const body = entries.length === 1 ? xmlBody(entries[0][1], '') : xmlBody(parsed, '');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<${rootTag}>${body}\n</${rootTag}>\n`;
+}
+
+function xmlElementToValue(element: Element): unknown {
+  const elementChildren = Array.from(element.children);
+  if (!elementChildren.length) {
+    const text = (element.textContent ?? '').trim();
+    return text;
+  }
+  const result: Record<string, unknown> = {};
+  for (const attribute of Array.from(element.attributes)) {
+    result[`@${attribute.name}`] = attribute.value;
+  }
+  for (const child of elementChildren) {
+    const value = xmlElementToValue(child);
+    if (child.tagName in result) {
+      const existing = result[child.tagName];
+      result[child.tagName] = Array.isArray(existing) ? [...existing, value] : [existing, value];
+    } else {
+      result[child.tagName] = value;
+    }
+  }
+  return result;
+}
+
+export function xmlToJson(text: string): string {
+  if (typeof DOMParser === 'undefined') throw new Error('XML parsing needs the app window.');
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  const failure = doc.querySelector('parsererror');
+  if (failure) throw new Error('That XML could not be parsed.');
+  const root = doc.documentElement;
+  if (!root) throw new Error('That XML has no root element.');
+  const result = { [root.tagName]: xmlElementToValue(root) };
+  return JSON.stringify(result, null, 2) + '\n';
+}
+
+export function htmlTableToCsv(html: string): string {
+  if (typeof DOMParser === 'undefined') throw new Error('HTML parsing needs the app window.');
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const table = doc.querySelector('table');
+  if (!table) throw new Error('No table was found in that HTML file.');
+  const rows = Array.from(table.querySelectorAll('tr'))
+    .map((row) => Array.from(row.children).map((cell) => (cell.textContent ?? '').trim()))
+    .filter((row) => row.length);
+  return toDelimited(rows, ',');
+}
+
+function yamlScalarValue(raw: string): unknown {
+  const value = raw.trim();
+  if (value === '' || value === '~' || value.toLowerCase() === 'null') return null;
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  if (value.startsWith('"') && value.endsWith('"')) {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return value.slice(1, -1);
+    }
+  }
+  if (value.startsWith("'") && value.endsWith("'")) return value.slice(1, -1).replace(/''/g, "'");
+  if (value.startsWith('[') || value.startsWith('{')) {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return value;
+    }
+  }
+  if (/^[+-]?\d+$/.test(value)) return Number(value);
+  if (/^[+-]?(\d+\.\d*|\.\d+)([eE][+-]?\d+)?$/.test(value)) return Number(value);
+  return value;
+}
+
+interface YamlLine {
+  indent: number;
+  text: string;
+}
+
+function yamlPrepare(text: string): YamlLine[] {
+  const lines: YamlLine[] = [];
+  for (const raw of text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n')) {
+    const expanded = raw.replace(/\t/g, '  ');
+    const trimmed = expanded.trim();
+    if (!trimmed || trimmed.startsWith('#') || trimmed === '---' || trimmed === '...') continue;
+    lines.push({ indent: expanded.length - expanded.trimStart().length, text: trimmed });
+  }
+  return lines;
+}
+
+function splitYamlKey(text: string): [string, string] | null {
+  let quote: string | null = null;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (quote) {
+      if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      continue;
+    }
+    if (char === ':' && (index + 1 === text.length || /\s/.test(text[index + 1]))) {
+      const key = text.slice(0, index).trim().replace(/^["']|["']$/g, '');
+      return [key, text.slice(index + 1).trim()];
+    }
+  }
+  return null;
+}
+
+function parseYamlLines(lines: YamlLine[], start: number, indent: number): { value: unknown; next: number } {
+  if (start >= lines.length) return { value: null, next: start };
+  const first = lines[start];
+  if (first.indent < indent) return { value: null, next: start };
+  return first.text.startsWith('- ') || first.text === '-'
+    ? parseYamlSequence(lines, start, first.indent)
+    : parseYamlMapping(lines, start, first.indent);
+}
+
+function parseYamlSequence(lines: YamlLine[], start: number, indent: number): { value: unknown[]; next: number } {
+  const result: unknown[] = [];
+  let index = start;
+  while (index < lines.length && lines[index].indent === indent && (lines[index].text.startsWith('- ') || lines[index].text === '-')) {
+    const rest = lines[index].text === '-' ? '' : lines[index].text.slice(2).trim();
+    index += 1;
+    if (rest === '') {
+      const nested = parseYamlLines(lines, index, indent + 1);
+      result.push(nested.value);
+      index = nested.next;
+      continue;
+    }
+    const pair = splitYamlKey(rest);
+    if (pair) {
+      const item: Record<string, unknown> = {};
+      const [key, value] = pair;
+      if (value === '') {
+        const nested = parseYamlLines(lines, index, indent + 1);
+        item[key] = nested.value;
+        index = nested.next;
+      } else {
+        item[key] = yamlScalarValue(value);
+      }
+      while (index < lines.length && lines[index].indent > indent) {
+        const entry = parseYamlMapping(lines, index, lines[index].indent);
+        Object.assign(item, entry.value);
+        index = entry.next;
+      }
+      result.push(item);
+      continue;
+    }
+    result.push(yamlScalarValue(rest));
+  }
+  return { value: result, next: index };
+}
+
+function parseYamlMapping(lines: YamlLine[], start: number, indent: number): { value: Record<string, unknown>; next: number } {
+  const result: Record<string, unknown> = {};
+  let index = start;
+  while (index < lines.length && lines[index].indent === indent) {
+    const text = lines[index].text;
+    if (text.startsWith('- ') || text === '-') break;
+    const pair = splitYamlKey(text);
+    index += 1;
+    if (!pair) continue;
+    const [key, value] = pair;
+    if (value === '|' || value === '>' || value === '|-' || value === '>-' || value === '|+' || value === '>+') {
+      const block: string[] = [];
+      let blockIndent: number | null = null;
+      while (index < lines.length && lines[index].indent > indent) {
+        if (blockIndent === null) blockIndent = lines[index].indent;
+        block.push(' '.repeat(Math.max(0, lines[index].indent - blockIndent)) + lines[index].text);
+        index += 1;
+      }
+      result[key] = value.startsWith('>') ? block.join(' ').trim() : block.join('\n');
+      continue;
+    }
+    if (value === '') {
+      if (index < lines.length && lines[index].indent > indent) {
+        const nested = parseYamlLines(lines, index, lines[index].indent);
+        result[key] = nested.value;
+        index = nested.next;
+      } else {
+        result[key] = null;
+      }
+    } else {
+      result[key] = yamlScalarValue(value);
+    }
+  }
+  return { value: result, next: index };
+}
+
+export function yamlToJson(text: string): string {
+  const lines = yamlPrepare(text);
+  if (!lines.length) return '{}\n';
+  const parsed = parseYamlLines(lines, 0, lines[0].indent);
+  return JSON.stringify(parsed.value, null, 2) + '\n';
+}

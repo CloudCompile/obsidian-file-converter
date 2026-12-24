@@ -12,17 +12,24 @@ An Obsidian mobile plugin that opens a converter page: pick a vault file or a de
 
 | From | To |
 | --- | --- |
-| Markdown (`.md`, `.markdown`) | HTML page, plain text |
-| HTML (`.html`, `.htm`) | Markdown, plain text |
-| Plain text (`.txt`, `.text`) | HTML page |
-| CSV | JSON, TSV |
-| TSV | CSV, JSON |
-| JSON | CSV, TSV, YAML |
-| PNG, JPG, JPEG, WEBP, GIF, BMP, AVIF, SVG | PNG, JPG, WEBP |
+| Markdown (`.md`, `.markdown`) | HTML page, plain text, PDF |
+| HTML (`.html`, `.htm`) | Markdown, plain text, PDF, CSV (first table) |
+| Plain text (`.txt`, `.text`) | HTML page, Markdown, PDF |
+| CSV | JSON, TSV, HTML table |
+| TSV | CSV, JSON, HTML table |
+| JSON | CSV, TSV, YAML, XML, HTML |
+| YAML (`.yaml`, `.yml`) | JSON, CSV, HTML table |
+| XML | JSON |
+| PNG, JPG, JPEG, WEBP, GIF, BMP, AVIF, SVG | PNG, JPG, WEBP, BMP, ICO, SVG (wrapped PNG), PDF |
 | MP4, M4V, MOV, WEBM, MKV, MP3, M4A, AAC, OGG, OGA, OPUS, FLAC, WAV | MP3, WAV |
 | Any file | Base64 text (`.b64`) |
 
-Audio extraction decodes the file with the WebView's own audio decoder (`AudioContext.decodeAudioData`), which reads the audio track out of a video file too. WAV is written directly as 16-bit PCM; MP3 is encoded in JavaScript with lamejs at 192 kbps.
+Notes:
+
+- Audio extraction decodes the file with the WebView's own audio decoder (`AudioContext.decodeAudioData`), which reads the audio track out of a video file too. WAV is written directly as 16-bit PCM; MP3 is encoded in JavaScript with lamejs at 192 kbps.
+- Images are decoded and re-encoded through a canvas. BMP is a 24-bit uncompressed bitmap; ICO embeds a PNG scaled to at most 256 px; SVG wraps the rasterized PNG; PDF places the image on a page sized to fit.
+- Text and document PDFs are laid out with Helvetica at 11 pt, wrapped to the page, and paginated.
+- YAML uses a practical subset: indentation-based maps and sequences, quoted and plain scalars, flow JSON arrays/objects, comments, and `|`/`>` blocks.
 
 ## Device files
 
