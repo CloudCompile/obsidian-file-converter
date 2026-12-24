@@ -19,13 +19,20 @@ An Obsidian mobile plugin that opens a converter page: pick a vault file or a de
 | TSV | CSV, JSON |
 | JSON | CSV, TSV, YAML |
 | PNG, JPG, JPEG, WEBP, GIF, BMP, AVIF, SVG | PNG, JPG, WEBP |
+| MP4, M4V, MOV, WEBM, MKV, MP3, M4A, AAC, OGG, OGA, OPUS, FLAC, WAV | MP3, WAV |
 | Any file | Base64 text (`.b64`) |
+
+Audio extraction decodes the file with the WebView's own audio decoder (`AudioContext.decodeAudioData`), which reads the audio track out of a video file too. WAV is written directly as 16-bit PCM; MP3 is encoded in JavaScript with lamejs at 192 kbps.
 
 ## Device files
 
 On the Obsidian Android app the plugin uses Capacitor's Filesystem plugin to browse shared storage (tap **Device**), read the chosen file, and export the converted file to the public `Documents` folder. Shared-storage browsing needs Android's "All files access" permission for Obsidian; without it the picker shows an empty folder.
 
 If exporting to `Documents` is refused, the plugin falls back to other available directories and writes to the app's cache as a last resort.
+
+## Limits
+
+Video is not re-encoded, and the audio path decodes the whole track into memory, so a multi-hour video can exhaust memory on a phone. Playable in the Obsidian WebView, not verified: H.265/HEVC audio tracks, DRM files, uncommon containers.
 
 ## Settings
 

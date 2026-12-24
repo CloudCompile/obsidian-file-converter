@@ -3,6 +3,16 @@ import { availableConversions, extensionOf, runConversion, stemOf } from '../src
 import { parseDelimited, csvToJson, jsonToCsv, jsonToYaml, detectDelimiter } from '../src/converters/data';
 import { markdownToHtml, markdownToPlainText, plainTextToHtml } from '../src/converters/text';
 import { base64ToBytes, bytesToBase64 } from '../src/base64';
+import { encodeMp3, encodeWav, type PcmSource } from '../src/converters/audio';
+
+function sinePcm(seconds: number, sampleRate = 44100): PcmSource {
+  const frames = Math.floor(seconds * sampleRate);
+  const samples = new Float32Array(frames);
+  for (let index = 0; index < frames; index += 1) {
+    samples[index] = Math.sin((2 * Math.PI * 440 * index) / sampleRate) * 0.5;
+  }
+  return { numberOfChannels: 1, sampleRate, length: frames, getChannelData: () => samples };
+}
 
 const encode = (value: string) => new TextEncoder().encode(value);
 const decode = (value: Uint8Array) => new TextDecoder().decode(value);
@@ -99,6 +109,27 @@ describe('base64', () => {
   });
 });
 
+describe('audio encoders', () => {
+  it('writes a 16-bit mono wav', () => {
+    const pcm = sinePcm(1);
+    const wav = encodeWav(pcm);
+    expect(wav.length).toBe(44 + 44100 * 2);
+    expect(new TextDecoder().decode(wav.subarray(0, 4))).toBe('RIFF');
+    expect(new TextDecoder().decode(wav.subarray(8, 12))).toBe('WAVE');
+    const view = new DataView(wav.buffer);
+    expect(view.getUint16(22, true)).toBe(1);
+    expect(view.getUint32(24, true)).toBe(44100);
+    expect(view.getUint32(40, true)).toBe(44100 * 2);
+  });
+
+  it('encodes mp3 frames with a valid sync header', () => {
+    const mp3 = encodeMp3(sinePcm(1), 128);
+    expect(mp3.length).toBeGreaterThan(1000);
+    expect(mp3[0]).toBe(0xff);
+    expect(mp3[1] & 0xe0).toBe(0xe0);
+  });
+});
+
 describe('conversion registry', () => {
   it('offers format-specific conversions plus the any-file one', () => {
     const forMd = availableConversions('md').map((conversion) => conversion.to);
@@ -109,6 +140,16 @@ describe('conversion registry', () => {
       expect.arrayContaining(['jpg', 'webp']),
     );
     expect(availableConversions('unknown')).toHaveLength(1);
+  });
+
+  it('offers audio conversion for video and audio sources', () => {
+    expect(availableConversions('mp4').map((conversion) => conversion.to)).toEqual(
+      expect.arrayContaining(['mp3', 'wav']),
+    );
+    expect(availableConversions('m4a').map((conversion) => conversion.to)).toContain('mp3');
+    const forMp3 = availableConversions('mp3').map((conversion) => conversion.to);
+    expect(forMp3).toContain('wav');
+    expect(forMp3).not.toContain('mp3');
   });
 
   it('runs a conversion end to end', async () => {

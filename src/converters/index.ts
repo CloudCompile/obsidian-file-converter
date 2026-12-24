@@ -1,9 +1,10 @@
 import * as text from './text';
 import * as data from './data';
 import * as image from './image';
+import * as audio from './audio';
 import { IMAGE_MIME } from './image';
 
-export type ConversionKind = 'text' | 'image';
+export type ConversionKind = 'text' | 'image' | 'audio';
 
 export interface Conversion {
   from: string[];
@@ -155,7 +156,38 @@ for (const from of IMAGE_SOURCES) {
   }
 }
 
-const conversions: Conversion[] = [...core, ...images];
+const AUDIO_AND_VIDEO_SOURCES = [
+  'mp4',
+  'm4v',
+  'mov',
+  'webm',
+  'mkv',
+  'mp3',
+  'wav',
+  'm4a',
+  'aac',
+  'ogg',
+  'oga',
+  'opus',
+  'flac',
+];
+const AUDIO_TARGETS = ['mp3', 'wav'];
+
+const audioConversions: Conversion[] = [];
+for (const from of AUDIO_AND_VIDEO_SOURCES) {
+  for (const to of AUDIO_TARGETS) {
+    if (from === to) continue;
+    audioConversions.push({
+      from: [from],
+      to,
+      label: `${from.toUpperCase()} → ${to.toUpperCase()}`,
+      kind: 'audio',
+      run: (bytes) => audio.convertAudio(bytes, to),
+    });
+  }
+}
+
+const conversions: Conversion[] = [...core, ...images, ...audioConversions];
 
 export function availableConversions(extension: string): Conversion[] {
   const ext = extension.toLowerCase();
