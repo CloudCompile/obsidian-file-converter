@@ -39,4 +39,4 @@ bun run test      # vitest conversion tests
 bun run build     # typecheck + production bundle to main.js
 ```
 
-`preview/` holds a browser mock of the Obsidian API used to exercise the view outside the app; it is not part of the shipped plugin.
+A local `preview/` folder (ignored by git) holds a browser mock of the Obsidian API used to exercise the view outside the app.

@@ -1,6 +1,6 @@
 {
   "name": "obsidian-file-converter",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Convert files between formats from a dedicated page on Obsidian mobile.",
   "main": "main.js",
   "scripts": {

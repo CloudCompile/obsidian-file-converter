@@ -1,7 +1,7 @@
 {
 	"id": "file-converter",
 	"name": "File Converter",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"minAppVersion": "1.13.0",
 	"description": "Open a converter page that turns vault or device files into other formats: Markdown, HTML, text, CSV, JSON, YAML, images and Base64.",
 	"author": "CJ Hauser",

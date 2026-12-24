@@ -98,18 +98,21 @@ export function jsonToRows(text: string): unknown[][] {
     throw new Error(`That JSON could not be parsed: ${(error as Error).message}`);
   }
   if (Array.isArray(parsed)) {
-    if (!parsed.length) return [];
-    if (parsed.every((entry) => entry !== null && typeof entry === 'object' && !Array.isArray(entry))) {
+    const list = parsed as unknown[];
+    if (!list.length) return [];
+    if (list.every((entry) => entry !== null && typeof entry === 'object' && !Array.isArray(entry))) {
       const keys: string[] = [];
-      for (const entry of parsed) {
+      for (const entry of list) {
         for (const key of Object.keys(entry as Record<string, unknown>)) {
           if (!keys.includes(key)) keys.push(key);
         }
       }
-      return [keys, ...parsed.map((entry) => keys.map((key) => (entry as Record<string, unknown>)[key]))];
+      return [keys, ...list.map((entry) => keys.map((key) => (entry as Record<string, unknown>)[key]))];
     }
-    if (parsed.every((entry) => Array.isArray(entry))) return parsed as unknown[][];
-    return [['value'], ...parsed.map((entry) => [entry])];
+    if (list.every((entry) => Array.isArray(entry))) {
+      return list.map((entry) => entry as unknown[]);
+    }
+    return [['value'], ...list.map((entry) => [entry])];
   }
   if (parsed !== null && typeof parsed === 'object') {
     return [['key', 'value'], ...Object.entries(parsed as Record<string, unknown>)];
@@ -158,8 +161,9 @@ function yamlScalar(value: unknown): string {
 function yamlLines(value: unknown, indent: number): string[] {
   const pad = ' '.repeat(indent);
   if (Array.isArray(value)) {
-    if (!value.length) return [`${pad}[]`];
-    return value.flatMap((item) => {
+    const list = value as unknown[];
+    if (!list.length) return [`${pad}[]`];
+    return list.flatMap((item) => {
       if (item !== null && typeof item === 'object' && Object.keys(item).length) {
         const [first, ...rest] = yamlLines(item, indent + 2);
         return [`${pad}- ${first.trimStart()}`, ...rest];

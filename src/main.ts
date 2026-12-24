@@ -15,8 +15,8 @@ export default class FileConverterPlugin extends Plugin {
     });
 
     this.addCommand({
-      id: 'open-file-converter',
-      name: 'Open file converter',
+      id: 'open',
+      name: 'Open converter page',
       callback: () => {
         void this.activateView();
       },
@@ -39,7 +39,8 @@ export default class FileConverterPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const data = (await this.loadData()) as Partial<FileConverterSettings> | null;
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, data ?? {});
   }
 
   async saveSettings(): Promise<void> {

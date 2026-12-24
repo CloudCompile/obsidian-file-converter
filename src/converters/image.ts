@@ -48,24 +48,28 @@ export async function convertImage(bytes: Uint8Array, from: string, to: string, 
   const { source, width, height } = await decode(bytes, mime);
   if (!width || !height) throw new Error('This image has no pixels to convert.');
 
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('This device could not create a drawing surface.');
-  if (target === 'image/jpeg') {
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, width, height);
-  }
-  context.drawImage(source, 0, 0);
-  if ('close' in source && typeof source.close === 'function') source.close();
+  const canvas = document.body.createEl('canvas');
+  try {
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('This device could not create a drawing surface.');
+    if (target === 'image/jpeg') {
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, width, height);
+    }
+    context.drawImage(source, 0, 0);
+    if ('close' in source && typeof source.close === 'function') source.close();
 
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (result) => (result ? resolve(result) : reject(new Error(`This image could not be encoded as .${to}.`))),
-      target,
-      quality,
-    );
-  });
-  return new Uint8Array(await blob.arrayBuffer());
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (result) => (result ? resolve(result) : reject(new Error(`This image could not be encoded as .${to}.`))),
+        target,
+        quality,
+      );
+    });
+    return new Uint8Array(await blob.arrayBuffer());
+  } finally {
+    canvas.remove();
+  }
 }
