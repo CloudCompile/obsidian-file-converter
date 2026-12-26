@@ -4,6 +4,11 @@ import * as image from './image';
 import * as audio from './audio';
 import { IMAGE_MIME, IMAGE_TARGETS } from './image';
 import { textToPdf } from './pdf';
+import { pdfToText } from './pdfText';
+import * as subtitles from './subtitles';
+import { rtfToText } from './rtf';
+import { csvToSheet, jsonToSheet, sheetToCsv, sheetToHtml, sheetToJson, sheetToTsv } from './spreadsheet';
+import { docxToHtml, docxToText } from './office';
 
 export type ConversionKind = 'text' | 'image' | 'audio';
 
@@ -201,6 +206,139 @@ const core: Conversion[] = [
     label: 'YAML → HTML table',
     kind: 'text',
     run: async (bytes) => encode(data.csvToHtml(data.jsonToCsv(data.yamlToJson(decode(bytes))))),
+  },
+  {
+    from: ['srt'],
+    to: 'vtt',
+    label: 'SRT → WebVTT',
+    kind: 'text',
+    run: async (bytes) => encode(subtitles.srtToVtt(decode(bytes))),
+  },
+  {
+    from: ['srt'],
+    to: 'txt',
+    label: 'SRT → plain text',
+    kind: 'text',
+    run: async (bytes) => encode(subtitles.subtitlesToText(decode(bytes))),
+  },
+  {
+    from: ['vtt'],
+    to: 'srt',
+    label: 'WebVTT → SRT',
+    kind: 'text',
+    run: async (bytes) => encode(subtitles.vttToSrt(decode(bytes))),
+  },
+  {
+    from: ['vtt'],
+    to: 'txt',
+    label: 'WebVTT → plain text',
+    kind: 'text',
+    run: async (bytes) => encode(subtitles.subtitlesToText(decode(bytes))),
+  },
+  {
+    from: ['rtf'],
+    to: 'txt',
+    label: 'RTF → plain text',
+    kind: 'text',
+    run: async (bytes) => encode(rtfToText(decode(bytes))),
+  },
+  {
+    from: ['rtf'],
+    to: 'html',
+    label: 'RTF → HTML page',
+    kind: 'text',
+    run: async (bytes) => encode(text.plainTextToHtml(rtfToText(decode(bytes)))),
+  },
+  {
+    from: ['xlsx', 'xls'],
+    to: 'csv',
+    label: 'Excel → CSV',
+    kind: 'text',
+    run: async (bytes) => encode(sheetToCsv(bytes)),
+  },
+  {
+    from: ['xlsx', 'xls'],
+    to: 'tsv',
+    label: 'Excel → TSV',
+    kind: 'text',
+    run: async (bytes) => encode(sheetToTsv(bytes)),
+  },
+  {
+    from: ['xlsx', 'xls'],
+    to: 'json',
+    label: 'Excel → JSON',
+    kind: 'text',
+    run: async (bytes) => encode(sheetToJson(bytes)),
+  },
+  {
+    from: ['xlsx', 'xls'],
+    to: 'html',
+    label: 'Excel → HTML table',
+    kind: 'text',
+    run: async (bytes) => encode(sheetToHtml(bytes)),
+  },
+  {
+    from: ['csv'],
+    to: 'xlsx',
+    label: 'CSV → Excel workbook',
+    kind: 'text',
+    run: async (bytes) => csvToSheet(decode(bytes), ','),
+  },
+  {
+    from: ['tsv'],
+    to: 'xlsx',
+    label: 'TSV → Excel workbook',
+    kind: 'text',
+    run: async (bytes) => csvToSheet(decode(bytes), '\t'),
+  },
+  {
+    from: ['json'],
+    to: 'xlsx',
+    label: 'JSON → Excel workbook',
+    kind: 'text',
+    run: async (bytes) => jsonToSheet(decode(bytes)),
+  },
+  {
+    from: ['docx'],
+    to: 'html',
+    label: 'Word document → HTML page',
+    kind: 'text',
+    run: async (bytes) => encode(await docxToHtml(bytes)),
+  },
+  {
+    from: ['docx'],
+    to: 'md',
+    label: 'Word document → Markdown',
+    kind: 'text',
+    run: async (bytes) => encode(text.htmlToMarkdown(await docxToHtml(bytes))),
+  },
+  {
+    from: ['docx'],
+    to: 'txt',
+    label: 'Word document → plain text',
+    kind: 'text',
+    run: async (bytes) => encode(await docxToText(bytes)),
+  },
+  {
+    from: ['docx'],
+    to: 'pdf',
+    label: 'Word document → PDF',
+    kind: 'text',
+    run: async (bytes) => textToPdf(await docxToText(bytes)),
+  },
+  {
+    from: ['pdf'],
+    to: 'txt',
+    label: 'PDF → plain text',
+    kind: 'text',
+    run: async (bytes) => encode(await pdfToText(bytes)),
+  },
+  {
+    from: ['pdf'],
+    to: 'html',
+    label: 'PDF → HTML page',
+    kind: 'text',
+    run: async (bytes) => encode(text.plainTextToHtml(await pdfToText(bytes))),
   },
   {
     from: ['*'],

@@ -26,6 +26,7 @@ const context = await esbuild.context({
 	],
 	format: 'cjs',
 	target: 'es2022',
+	loader: { '.txt': 'text' },
 	logLevel: 'info',
 	sourcemap: prod ? false : 'inline',
 	treeShaking: true,

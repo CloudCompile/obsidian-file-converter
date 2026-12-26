@@ -21,6 +21,13 @@ An Obsidian mobile plugin that opens a converter page: pick a vault file or a de
 | YAML (`.yaml`, `.yml`) | JSON, CSV, HTML table |
 | XML | JSON |
 | PNG, JPG, JPEG, WEBP, GIF, BMP, AVIF, SVG | PNG, JPG, WEBP, BMP, ICO, SVG (wrapped PNG), PDF |
+| Word (`.docx`) | HTML page, Markdown, plain text, PDF |
+| PDF | plain text, HTML page |
+| Excel (`.xlsx`, `.xls`) | CSV, TSV, JSON, HTML table |
+| CSV, TSV, JSON | Excel workbook (`.xlsx`) |
+| RTF | plain text, HTML page |
+| SRT | WebVTT, plain text |
+| WebVTT | SRT, plain text |
 | MP4, M4V, MOV, WEBM, MKV, MP3, M4A, AAC, OGG, OGA, OPUS, FLAC, WAV | MP3, WAV |
 | Any file | Base64 text (`.b64`) |
 
@@ -30,6 +37,9 @@ Notes:
 - Images are decoded and re-encoded through a canvas. BMP is a 24-bit uncompressed bitmap; ICO embeds a PNG scaled to at most 256 px; SVG wraps the rasterized PNG; PDF places the image on a page sized to fit.
 - Text and document PDFs are laid out with Helvetica at 11 pt, wrapped to the page, and paginated.
 - YAML uses a practical subset: indentation-based maps and sequences, quoted and plain scalars, flow JSON arrays/objects, comments, and `|`/`>` blocks.
+- Word documents are read with mammoth (text, headings, lists, tables). Excel workbooks are read and written with SheetJS (first sheet only when reading; CSV/JSON become one sheet when writing).
+- PDF text extraction uses pdf.js; a PDF with no text layer (a scan) produces an empty result.
+- RTF is stripped to its text (paragraph breaks, hex escapes and `\uN` characters are handled).
 
 ## Device files
 

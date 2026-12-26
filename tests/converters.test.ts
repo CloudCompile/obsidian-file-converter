@@ -11,6 +11,12 @@ import {
   detectDelimiter,
 } from '../src/converters/data';
 import { textToPdf } from '../src/converters/pdf';
+import { pdfToText } from '../src/converters/pdfText';
+import { srtToVtt, vttToSrt, subtitlesToText } from '../src/converters/subtitles';
+import { rtfToText } from '../src/converters/rtf';
+import { csvToSheet, sheetToCsv, sheetToJson } from '../src/converters/spreadsheet';
+import { docxToHtml, docxToText } from '../src/converters/office';
+import { readFileSync } from 'node:fs';
 import { markdownToHtml, markdownToPlainText, plainTextToHtml } from '../src/converters/text';
 import { base64ToBytes, bytesToBase64 } from '../src/base64';
 import { encodeMp3, encodeWav, type PcmSource } from '../src/converters/audio';
@@ -162,11 +168,67 @@ describe('base64', () => {
   });
 });
 
-describe('pdf output', () => {
+describe('pdf', () => {
   it('writes a pdf that starts with a pdf header', async () => {
     const pdf = await textToPdf('Hello world\n\n' + 'long line '.repeat(400));
     expect(new TextDecoder().decode(pdf.subarray(0, 5))).toBe('%PDF-');
     expect(pdf.length).toBeGreaterThan(500);
+  });
+
+  it('reads the text back out of a pdf', async () => {
+    const pdf = await textToPdf('Hello world\nSecond line');
+    const extracted = await pdfToText(pdf);
+    expect(extracted).toContain('Hello world');
+    expect(extracted).toContain('Second line');
+  });
+});
+
+describe('subtitles', () => {
+  const srt = '1\n00:00:01,000 --> 00:00:04,000\nHello there\n\n2\n00:00:05,000 --> 00:00:07,500\n<i>General</i> Kenobi\n';
+
+  it('turns srt into webvtt and back', () => {
+    const vtt = srtToVtt(srt);
+    expect(vtt.startsWith('WEBVTT')).toBe(true);
+    expect(vtt).toContain('00:00:01.000 --> 00:00:04.000');
+    const back = vttToSrt(vtt);
+    expect(back).toContain('00:00:01,000 --> 00:00:04,000');
+    expect(back).toContain('Hello there');
+    expect(back.match(/^\d+$/gm)).toEqual(['1', '2']);
+  });
+
+  it('strips timestamps and markup to plain text', () => {
+    const text = subtitlesToText(srt);
+    expect(text).toBe('Hello there\nGeneral Kenobi\n');
+  });
+});
+
+describe('rtf', () => {
+  it('pulls text out of an rtf document', () => {
+    const rtf = String.raw`{\rtf1\ansi{\fonttbl{\f0 Helvetica;}}\f0 Hello \b bold\b0  world\par Second \'e9 line\par}`;
+    const text = rtfToText(rtf);
+    expect(text).toContain('Hello bold world');
+    expect(text).toContain('Second \u00e9 line');
+  });
+});
+
+describe('spreadsheets', () => {
+  it('turns csv into an xlsx workbook and reads it back', () => {
+    const book = csvToSheet('name,age\nAda,36\nGrace,45\n');
+    expect(book[0]).toBe(0x50);
+    expect(book[1]).toBe(0x4b);
+    expect(sheetToCsv(book)).toContain('Ada,36');
+    expect(JSON.parse(sheetToJson(book))).toEqual([
+      { name: 'Ada', age: 36 },
+      { name: 'Grace', age: 45 },
+    ]);
+  });
+});
+
+describe('word documents', () => {
+  it('extracts text and html from a docx', async () => {
+    const bytes = new Uint8Array(readFileSync('tests/fixtures/single-paragraph.docx'));
+    expect(await docxToText(bytes)).toContain('Walking on imported air');
+    expect(await docxToHtml(bytes)).toContain('Walking on imported air');
   });
 });
 
