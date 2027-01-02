@@ -40,7 +40,7 @@ Notes:
 - YAML uses a practical subset: indentation-based maps and sequences, quoted and plain scalars, flow JSON arrays/objects, comments, and `|`/`>` blocks.
 - Word documents are read with mammoth (text, headings, lists, tables). Excel workbooks are read and written with SheetJS (first sheet only when reading; CSV/JSON become one sheet when writing).
 - PDF text extraction reads the page content streams directly with pdf-lib (no pdf.js worker, no dynamic script loading); text in simple Latin/WinAnsi-encoded PDFs comes out in order, while scanned or custom-encoded PDFs may come back empty or garbled.
-- ZIP files open a contents panel: each file can be extracted on its own, or all of them at once, into the vault folder chosen in the Save step (subfolders in the archive are kept).
+- ZIP files open a folder tree of the archive. Tapping a file previews it in place without extracting: images render inline, audio and video get a player, and text-like files (txt, md, json, csv, xml, yaml, html, code, srt/vtt, rtf, …) show in a scrollable pane. Each file can be extracted on its own, or all of them at once, into the vault folder chosen in the Save step (subfolders in the archive are kept).
 - RTF is stripped to its text (paragraph breaks, hex escapes and `\uN` characters are handled).
 
 ## Device files

@@ -1,4 +1,5 @@
 import { ItemView, Notice, TFile, normalizePath, type Vault, type WorkspaceLeaf } from 'obsidian';
+import { IMAGE_MIME } from './converters/image';
 import {
   availableConversions,
   extensionOf,
@@ -15,7 +16,14 @@ import {
   readDeviceFile,
   type DeviceEntry,
 } from './deviceFiles';
-import { listZipEntries, readZipEntry, type ArchiveEntry } from './archive';
+import {
+  buildArchiveTree,
+  countArchiveFiles,
+  listZipEntries,
+  readZipEntry,
+  type ArchiveEntry,
+  type ArchiveTreeNode,
+} from './archive';
 import type FileConverterPlugin from './main';
 
 export const VIEW_TYPE_FILE_CONVERTER = 'file-converter-view';
@@ -30,6 +38,42 @@ interface Source {
 }
 
 const MAX_VAULT_RESULTS = 100;
+
+interface ArchivePreview {
+  path: string;
+  kind: 'image' | 'audio' | 'video' | 'text' | 'binary' | 'error';
+  loading: boolean;
+  url?: string;
+  text?: string;
+  message?: string;
+}
+
+const TEXT_PREVIEW_EXTENSIONS = new Set([
+  'txt', 'md', 'markdown', 'json', 'csv', 'tsv', 'xml', 'yaml', 'yml', 'html', 'htm', 'css', 'js', 'mjs', 'cjs',
+  'ts', 'log', 'srt', 'vtt', 'ini', 'toml', 'sh', 'py', 'java', 'c', 'cpp', 'h', 'rs', 'go', 'sql', 'rtf', 'b64',
+]);
+const AUDIO_PREVIEW_EXTENSIONS = new Set(['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac']);
+const VIDEO_PREVIEW_EXTENSIONS = new Set(['mp4', 'm4v', 'mov', 'webm', 'mkv']);
+
+const PREVIEW_MIME: Record<string, string> = {
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  opus: 'audio/ogg',
+  flac: 'audio/flac',
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  mkv: 'video/x-matroska',
+};
+
+function previewMime(extension: string): string {
+  return PREVIEW_MIME[extension] ?? IMAGE_MIME[extension] ?? 'application/octet-stream';
+}
 
 function sanitizeFilename(name: string): string {
   const cleaned = name.replace(/[\\/:*?"<>|]+/g, '_').trim();
@@ -71,6 +115,11 @@ export class FileConverterView extends ItemView {
   private archiveError = '';
   private archiveLoading = 0;
   private archiveBusy = false;
+  private archiveBytes: Uint8Array | null = null;
+  private archiveTree: ArchiveTreeNode[] = [];
+  private archiveCollapsed = new Set<string>();
+  private archivePreview: ArchivePreview | null = null;
+  private archivePreviewRequest = 0;
 
   constructor(leaf: WorkspaceLeaf, plugin: FileConverterPlugin) {
     super(leaf);
@@ -102,6 +151,10 @@ export class FileConverterView extends ItemView {
     this.status = '';
     this.statusIsError = false;
     this.archiveEntries = null;
+    this.archiveTree = [];
+    this.archiveBytes = null;
+    this.archiveCollapsed = new Set();
+    this.closeArchivePreview();
     this.archiveError = '';
     this.render();
     if (extensionOf(source.name) === 'zip') void this.loadArchive(source);
@@ -114,6 +167,8 @@ export class FileConverterView extends ItemView {
       const entries = await listZipEntries(bytes);
       if (request !== this.archiveLoading) return;
       this.archiveEntries = entries;
+      this.archiveBytes = bytes;
+      this.archiveTree = buildArchiveTree(entries);
     } catch (error) {
       if (request !== this.archiveLoading) return;
       this.archiveError = (error as Error).message ?? String(error);
@@ -401,18 +456,11 @@ export class FileConverterView extends ItemView {
       return;
     }
 
-    const list = section.createDiv({ cls: 'fc-file-list' });
-    for (const entry of files) {
-      const row = list.createDiv({ cls: 'fc-archive-row' });
-      const info = row.createDiv({ cls: 'fc-archive-info' });
-      info.createDiv({ cls: 'fc-file-name', text: entry.path });
-      info.createDiv({ cls: 'fc-file-path', text: `${formatBytes(entry.size)}` });
-      const extract = row.createEl('button', { cls: 'fc-small', text: 'Extract' });
-      extract.disabled = this.archiveBusy;
-      extract.addEventListener('click', () => {
-        void this.extractEntry(entry);
-      });
-    }
+    this.renderArchivePreview(section);
+
+    const tree = section.createDiv({ cls: 'fc-tree' });
+    this.renderArchiveTree(tree, this.archiveTree);
+    section.createDiv({ cls: 'fc-hint', text: 'Tap a file to preview it without extracting.' });
 
     const actions = section.createDiv({ cls: 'fc-actions' });
     const all = actions.createEl('button', {
@@ -426,11 +474,135 @@ export class FileConverterView extends ItemView {
     section.createDiv({ cls: 'fc-hint', text: `Destination: ${this.defaultOutputFolder() || 'same folder as the archive'}` });
   }
 
+  private renderArchiveTree(parent: HTMLElement, nodes: ArchiveTreeNode[]): void {
+    for (const node of nodes) {
+      if (node.kind === 'folder') {
+        const details = parent.createEl('details', { cls: 'fc-tree-folder' });
+        details.open = !this.archiveCollapsed.has(node.path);
+        details.addEventListener('toggle', () => {
+          if (details.open) this.archiveCollapsed.delete(node.path);
+          else this.archiveCollapsed.add(node.path);
+        });
+        const summary = details.createEl('summary', { cls: 'fc-tree-summary' });
+        summary.createSpan({ cls: 'fc-tree-name', text: node.name });
+        summary.createSpan({ cls: 'fc-tree-count', text: `${countArchiveFiles(node.children)}` });
+        const children = details.createDiv({ cls: 'fc-tree-children' });
+        this.renderArchiveTree(children, node.children);
+        continue;
+      }
+      const active = this.archivePreview?.path === node.path;
+      const row = parent.createDiv({ cls: `fc-tree-file${active ? ' is-active' : ''}` });
+      const open = row.createEl('button', { cls: 'fc-tree-open' });
+      open.createSpan({ cls: 'fc-file-name', text: node.name });
+      open.createSpan({ cls: 'fc-tree-size', text: formatBytes(node.size) });
+      open.addEventListener('click', () => {
+        void this.previewArchiveEntry(node);
+      });
+      const extract = row.createEl('button', { cls: 'fc-small', text: 'Extract' });
+      extract.disabled = this.archiveBusy;
+      extract.addEventListener('click', () => {
+        void this.extractEntry(node);
+      });
+    }
+  }
+
+  private renderArchivePreview(section: HTMLElement): void {
+    const preview = this.archivePreview;
+    if (!preview) return;
+    const panel = section.createDiv({ cls: 'fc-preview' });
+    const head = panel.createDiv({ cls: 'fc-preview-head' });
+    head.createSpan({ cls: 'fc-preview-path', text: preview.path });
+    const close = head.createEl('button', { cls: 'fc-small', text: 'Close' });
+    close.addEventListener('click', () => {
+      this.closeArchivePreview();
+      this.render();
+    });
+    if (preview.loading) {
+      panel.createDiv({ cls: 'fc-empty', text: 'Loading preview…' });
+      return;
+    }
+    if (preview.kind === 'error' || preview.kind === 'binary') {
+      panel.createDiv({ cls: 'fc-empty', text: preview.message ?? '' });
+      return;
+    }
+    if (preview.kind === 'image' && preview.url) {
+      const image = panel.createEl('img', { cls: 'fc-preview-image' });
+      image.src = preview.url;
+      image.alt = preview.path;
+    } else if (preview.kind === 'audio' && preview.url) {
+      const audio = panel.createEl('audio', { cls: 'fc-preview-audio' });
+      audio.controls = true;
+      audio.src = preview.url;
+    } else if (preview.kind === 'video' && preview.url) {
+      const video = panel.createEl('video', { cls: 'fc-preview-video' });
+      video.controls = true;
+      video.src = preview.url;
+    } else if (preview.kind === 'text') {
+      panel.createEl('pre', { cls: 'fc-preview-text', text: preview.text ?? '' });
+      if (preview.message) panel.createDiv({ cls: 'fc-hint', text: preview.message });
+    }
+  }
+
+  private closeArchivePreview(): void {
+    if (this.archivePreview?.url) URL.revokeObjectURL(this.archivePreview.url);
+    this.archivePreview = null;
+  }
+
+  private async previewArchiveEntry(entry: ArchiveTreeNode): Promise<void> {
+    if (!this.source || entry.kind !== 'file') return;
+    const request = ++this.archivePreviewRequest;
+    this.closeArchivePreview();
+    const extension = extensionOf(entry.path);
+    let kind: ArchivePreview['kind'] = 'binary';
+    if (extension in IMAGE_MIME) kind = 'image';
+    else if (TEXT_PREVIEW_EXTENSIONS.has(extension)) kind = 'text';
+    else if (AUDIO_PREVIEW_EXTENSIONS.has(extension)) kind = 'audio';
+    else if (VIDEO_PREVIEW_EXTENSIONS.has(extension)) kind = 'video';
+    this.archivePreview = { path: entry.path, kind, loading: true };
+    this.render();
+
+    try {
+      if (!this.archiveBytes) this.archiveBytes = await this.readSource(this.source);
+      const data = await readZipEntry(this.archiveBytes, entry.path);
+      if (request !== this.archivePreviewRequest) return;
+      if (kind === 'text') {
+        const decoded = new TextDecoder('utf-8').decode(data);
+        const limit = 200_000;
+        this.archivePreview = {
+          path: entry.path,
+          kind,
+          loading: false,
+          text: decoded.length > limit ? `${decoded.slice(0, limit)}\n…` : decoded,
+          message: decoded.length > limit ? 'Showing the first 200,000 characters.' : undefined,
+        };
+      } else if (kind === 'binary') {
+        this.archivePreview = {
+          path: entry.path,
+          kind,
+          loading: false,
+          message: `No preview for .${extension || 'unknown'} files (${formatBytes(entry.size)}). Use Extract to save it, or pick a conversion above.`,
+        };
+      } else {
+        const blob = new Blob([data as BlobPart], { type: previewMime(extension) });
+        this.archivePreview = { path: entry.path, kind, loading: false, url: URL.createObjectURL(blob) };
+      }
+    } catch (error) {
+      if (request !== this.archivePreviewRequest) return;
+      this.archivePreview = {
+        path: entry.path,
+        kind: 'error',
+        loading: false,
+        message: `Could not preview: ${(error as Error).message ?? String(error)}`,
+      };
+    }
+    this.render();
+  }
+
   private archiveDestination(): string {
     return normalizePath(this.defaultOutputFolder().trim().replace(/^\/+|\/+$/g, ''));
   }
 
-  private async writeArchiveEntry(entry: ArchiveEntry, data: Uint8Array): Promise<string> {
+  private async writeArchiveEntry(entry: { path: string }, data: Uint8Array): Promise<string> {
     const base = this.archiveDestination();
     const fullPath = base ? `${base}/${entry.path}` : entry.path;
     const slash = fullPath.lastIndexOf('/');
@@ -443,15 +615,15 @@ export class FileConverterView extends ItemView {
     return target;
   }
 
-  private async extractEntry(entry: ArchiveEntry): Promise<void> {
+  private async extractEntry(entry: { path: string }): Promise<void> {
     if (!this.source || this.archiveBusy) return;
     this.archiveBusy = true;
     this.status = `Extracting ${entry.path}…`;
     this.statusIsError = false;
     this.render();
     try {
-      const bytes = await this.readSource(this.source);
-      const data = await readZipEntry(bytes, entry.path);
+      if (!this.archiveBytes) this.archiveBytes = await this.readSource(this.source);
+      const data = await readZipEntry(this.archiveBytes, entry.path);
       const target = await this.writeArchiveEntry(entry, data);
       this.status = `Extracted to vault: ${target} (${formatBytes(data.length)})`;
       new Notice(`Extracted to ${target}`);
@@ -473,9 +645,9 @@ export class FileConverterView extends ItemView {
     this.render();
     let extracted = 0;
     try {
-      const bytes = await this.readSource(this.source);
+      if (!this.archiveBytes) this.archiveBytes = await this.readSource(this.source);
       for (const entry of files) {
-        const data = await readZipEntry(bytes, entry.path);
+        const data = await readZipEntry(this.archiveBytes, entry.path);
         await this.writeArchiveEntry(entry, data);
         extracted += 1;
       }

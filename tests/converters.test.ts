@@ -18,7 +18,7 @@ import { csvToSheet, sheetToCsv, sheetToJson } from '../src/converters/spreadshe
 import { docxToHtml, docxToText } from '../src/converters/office';
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
-import { listZipEntries, readZipEntry, zipListing } from '../src/archive';
+import { buildArchiveTree, countArchiveFiles, listZipEntries, readZipEntry, zipListing } from '../src/archive';
 import { markdownToHtml, markdownToPlainText, plainTextToHtml } from '../src/converters/text';
 import { base64ToBytes, bytesToBase64 } from '../src/base64';
 import { encodeMp3, encodeWav, type PcmSource } from '../src/converters/audio';
@@ -287,6 +287,11 @@ describe('conversion registry', () => {
       expect.arrayContaining(['hello.txt', 'sub/', 'sub/data.json']),
     );
     expect(new TextDecoder().decode(await readZipEntry(bytes, 'hello.txt'))).toBe('hi there');
+    const tree = buildArchiveTree(entries);
+    expect(tree.map((node) => `${node.kind}:${node.name}`)).toEqual(['folder:sub', 'file:hello.txt']);
+    const sub = tree.find((node) => node.name === 'sub');
+    expect(sub?.children[0]).toMatchObject({ name: 'data.json', kind: 'file', path: 'sub/data.json' });
+    expect(countArchiveFiles(tree)).toBe(2);
     expect(await zipListing(bytes, 'txt')).toContain('hello.txt');
     expect(JSON.parse(await zipListing(bytes, 'json'))).toEqual(
       expect.arrayContaining([expect.objectContaining({ path: 'hello.txt', size: 8 })]),

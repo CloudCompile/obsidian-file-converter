@@ -1,7 +1,7 @@
 {
 	"id": "file-converter",
 	"name": "File Converter",
-	"version": "1.5.0",
+	"version": "1.6.0",
 	"minAppVersion": "1.13.0",
 	"description": "Open a converter page that turns vault or device files into other formats, view and extract ZIP archives, and convert images, video/audio, documents, spreadsheets, subtitles and more.",
 	"author": "CJ Hauser",
