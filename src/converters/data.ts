@@ -291,8 +291,8 @@ function xmlElementToValue(element: Element): unknown {
   for (const child of elementChildren) {
     const value = xmlElementToValue(child);
     if (child.tagName in result) {
-      const existing = result[child.tagName];
-      result[child.tagName] = Array.isArray(existing) ? [...existing, value] : [existing, value];
+      const existing: unknown = result[child.tagName];
+      result[child.tagName] = Array.isArray(existing) ? [...(existing as unknown[]), value] : [existing, value];
     } else {
       result[child.tagName] = value;
     }

@@ -38,7 +38,7 @@ Notes:
 - Text and document PDFs are laid out with Helvetica at 11 pt, wrapped to the page, and paginated.
 - YAML uses a practical subset: indentation-based maps and sequences, quoted and plain scalars, flow JSON arrays/objects, comments, and `|`/`>` blocks.
 - Word documents are read with mammoth (text, headings, lists, tables). Excel workbooks are read and written with SheetJS (first sheet only when reading; CSV/JSON become one sheet when writing).
-- PDF text extraction uses pdf.js; a PDF with no text layer (a scan) produces an empty result.
+- PDF text extraction reads the page content streams directly with pdf-lib (no pdf.js worker, no dynamic script loading); text in simple Latin/WinAnsi-encoded PDFs comes out in order, while scanned or custom-encoded PDFs may come back empty or garbled.
 - RTF is stripped to its text (paragraph breaks, hex escapes and `\uN` characters are handled).
 
 ## Device files

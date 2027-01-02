@@ -53,9 +53,10 @@ export function jsonToSheet(text: string): Uint8Array {
   if (!Array.isArray(parsed)) throw new Error('To build a spreadsheet, the JSON must be an array of objects or rows.');
   const list = parsed as unknown[];
   const allObjects = list.every((entry) => entry !== null && typeof entry === 'object' && !Array.isArray(entry));
+  const toRow = (entry: unknown): unknown[] => (Array.isArray(entry) ? (entry as unknown[]) : [entry]);
   const sheet = allObjects
     ? XLSX.utils.json_to_sheet(list as Record<string, unknown>[])
-    : XLSX.utils.aoa_to_sheet(list.map((entry) => (Array.isArray(entry) ? entry : [entry])) as unknown[][]);
+    : XLSX.utils.aoa_to_sheet(list.map(toRow));
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, 'Sheet1');
   return writeBook(book);

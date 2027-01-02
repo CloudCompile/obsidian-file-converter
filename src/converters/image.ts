@@ -186,7 +186,8 @@ export async function convertImage(bytes: Uint8Array, from: string, to: string, 
         flat.remove();
       }
     }
-    return await encodeCanvas(canvas, target as string, quality);
+    if (!target) throw new Error(`Unsupported image type: .${to}`);
+    return await encodeCanvas(canvas, target, quality);
   } finally {
     canvas.remove();
   }
