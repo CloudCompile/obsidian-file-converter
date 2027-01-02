@@ -1,7 +1,7 @@
 {
 	"id": "file-converter",
 	"name": "File Converter",
-	"version": "1.4.0",
+	"version": "1.4.1",
 	"minAppVersion": "1.13.0",
 	"description": "Open a converter page that turns vault or device files into other formats: images, video/audio to MP3 or WAV, documents and Word/Excel to PDF/CSV/JSON/Markdown, PDF to text, subtitles, and Base64.",
 	"author": "CJ Hauser",
