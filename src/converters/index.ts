@@ -9,6 +9,7 @@ import * as subtitles from './subtitles';
 import { rtfToText } from './rtf';
 import { csvToSheet, jsonToSheet, sheetToCsv, sheetToHtml, sheetToJson, sheetToTsv } from './spreadsheet';
 import { docxToHtml, docxToText } from './office';
+import { zipListing } from '../archive';
 
 export type ConversionKind = 'text' | 'image' | 'audio';
 
@@ -339,6 +340,20 @@ const core: Conversion[] = [
     label: 'PDF → HTML page',
     kind: 'text',
     run: async (bytes) => encode(text.plainTextToHtml(await pdfToText(bytes))),
+  },
+  {
+    from: ['zip'],
+    to: 'txt',
+    label: 'ZIP → file listing',
+    kind: 'text',
+    run: async (bytes) => encode(await zipListing(bytes, 'txt')),
+  },
+  {
+    from: ['zip'],
+    to: 'json',
+    label: 'ZIP → file listing as JSON',
+    kind: 'text',
+    run: async (bytes) => encode(await zipListing(bytes, 'json')),
   },
   {
     from: ['*'],

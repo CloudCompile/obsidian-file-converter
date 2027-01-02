@@ -17,6 +17,8 @@ import { rtfToText } from '../src/converters/rtf';
 import { csvToSheet, sheetToCsv, sheetToJson } from '../src/converters/spreadsheet';
 import { docxToHtml, docxToText } from '../src/converters/office';
 import { readFileSync } from 'node:fs';
+import JSZip from 'jszip';
+import { listZipEntries, readZipEntry, zipListing } from '../src/archive';
 import { markdownToHtml, markdownToPlainText, plainTextToHtml } from '../src/converters/text';
 import { base64ToBytes, bytesToBase64 } from '../src/base64';
 import { encodeMp3, encodeWav, type PcmSource } from '../src/converters/audio';
@@ -273,6 +275,25 @@ describe('conversion registry', () => {
     const forMp3 = availableConversions('mp3').map((conversion) => conversion.to);
     expect(forMp3).toContain('wav');
     expect(forMp3).not.toContain('mp3');
+  });
+
+  it('lists and reads a zip archive', async () => {
+    const zip = new JSZip();
+    zip.file('hello.txt', 'hi there');
+    zip.folder('sub')?.file('data.json', '{"a":1}');
+    const bytes = await zip.generateAsync({ type: 'uint8array' });
+    const entries = await listZipEntries(bytes);
+    expect(entries.map((entry) => entry.path)).toEqual(
+      expect.arrayContaining(['hello.txt', 'sub/', 'sub/data.json']),
+    );
+    expect(new TextDecoder().decode(await readZipEntry(bytes, 'hello.txt'))).toBe('hi there');
+    expect(await zipListing(bytes, 'txt')).toContain('hello.txt');
+    expect(JSON.parse(await zipListing(bytes, 'json'))).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: 'hello.txt', size: 8 })]),
+    );
+    expect(availableConversions('zip').map((conversion) => conversion.to)).toEqual(
+      expect.arrayContaining(['txt', 'json']),
+    );
   });
 
   it('runs a conversion end to end', async () => {

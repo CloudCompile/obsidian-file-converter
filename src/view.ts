@@ -15,6 +15,7 @@ import {
   readDeviceFile,
   type DeviceEntry,
 } from './deviceFiles';
+import { listZipEntries, readZipEntry, type ArchiveEntry } from './archive';
 import type FileConverterPlugin from './main';
 
 export const VIEW_TYPE_FILE_CONVERTER = 'file-converter-view';
@@ -66,6 +67,10 @@ export class FileConverterView extends ItemView {
   private status = '';
   private statusIsError = false;
   private deviceLoading = 0;
+  private archiveEntries: ArchiveEntry[] | null = null;
+  private archiveError = '';
+  private archiveLoading = 0;
+  private archiveBusy = false;
 
   constructor(leaf: WorkspaceLeaf, plugin: FileConverterPlugin) {
     super(leaf);
@@ -96,6 +101,23 @@ export class FileConverterView extends ItemView {
     this.conversion = options[0] ?? null;
     this.status = '';
     this.statusIsError = false;
+    this.archiveEntries = null;
+    this.archiveError = '';
+    this.render();
+    if (extensionOf(source.name) === 'zip') void this.loadArchive(source);
+  }
+
+  private async loadArchive(source: Source): Promise<void> {
+    const request = ++this.archiveLoading;
+    try {
+      const bytes = await this.readSource(source);
+      const entries = await listZipEntries(bytes);
+      if (request !== this.archiveLoading) return;
+      this.archiveEntries = entries;
+    } catch (error) {
+      if (request !== this.archiveLoading) return;
+      this.archiveError = (error as Error).message ?? String(error);
+    }
     this.render();
   }
 
@@ -132,6 +154,10 @@ export class FileConverterView extends ItemView {
 
     if (this.source && this.conversion) {
       this.renderOutputSection(container);
+    }
+
+    if (this.source && extensionOf(this.source.name) === 'zip') {
+      this.renderArchiveSection(container);
     }
 
     if (this.status) {
@@ -353,6 +379,114 @@ export class FileConverterView extends ItemView {
       deviceButton.addEventListener('click', () => {
         void this.convert('device');
       });
+    }
+  }
+
+  private renderArchiveSection(container: HTMLElement): void {
+    const section = container.createDiv({ cls: 'fc-section' });
+    section.createDiv({ cls: 'fc-step', text: 'Archive contents' });
+
+    if (this.archiveError) {
+      section.createDiv({ cls: 'fc-empty', text: this.archiveError });
+      return;
+    }
+    if (this.archiveEntries === null) {
+      section.createDiv({ cls: 'fc-empty', text: 'Reading archive…' });
+      return;
+    }
+
+    const files = this.archiveEntries.filter((entry) => !entry.isDirectory);
+    if (!files.length) {
+      section.createDiv({ cls: 'fc-empty', text: 'This archive has no files.' });
+      return;
+    }
+
+    const list = section.createDiv({ cls: 'fc-file-list' });
+    for (const entry of files) {
+      const row = list.createDiv({ cls: 'fc-archive-row' });
+      const info = row.createDiv({ cls: 'fc-archive-info' });
+      info.createDiv({ cls: 'fc-file-name', text: entry.path });
+      info.createDiv({ cls: 'fc-file-path', text: `${formatBytes(entry.size)}` });
+      const extract = row.createEl('button', { cls: 'fc-small', text: 'Extract' });
+      extract.disabled = this.archiveBusy;
+      extract.addEventListener('click', () => {
+        void this.extractEntry(entry);
+      });
+    }
+
+    const actions = section.createDiv({ cls: 'fc-actions' });
+    const all = actions.createEl('button', {
+      cls: 'mod-cta fc-action',
+      text: this.archiveBusy ? 'Extracting…' : 'Extract all to vault',
+    });
+    all.disabled = this.archiveBusy;
+    all.addEventListener('click', () => {
+      void this.extractAll();
+    });
+    section.createDiv({ cls: 'fc-hint', text: `Destination: ${this.defaultOutputFolder() || 'same folder as the archive'}` });
+  }
+
+  private archiveDestination(): string {
+    return normalizePath(this.defaultOutputFolder().trim().replace(/^\/+|\/+$/g, ''));
+  }
+
+  private async writeArchiveEntry(entry: ArchiveEntry, data: Uint8Array): Promise<string> {
+    const base = this.archiveDestination();
+    const fullPath = base ? `${base}/${entry.path}` : entry.path;
+    const slash = fullPath.lastIndexOf('/');
+    const directory = slash > 0 ? fullPath.slice(0, slash) : '';
+    if (directory && !this.app.vault.getAbstractFileByPath(directory)) {
+      await this.app.vault.createFolder(directory).catch(() => undefined);
+    }
+    const target = uniqueVaultPath(this.app.vault, '', fullPath);
+    await this.app.vault.createBinary(target, toArrayBuffer(data));
+    return target;
+  }
+
+  private async extractEntry(entry: ArchiveEntry): Promise<void> {
+    if (!this.source || this.archiveBusy) return;
+    this.archiveBusy = true;
+    this.status = `Extracting ${entry.path}…`;
+    this.statusIsError = false;
+    this.render();
+    try {
+      const bytes = await this.readSource(this.source);
+      const data = await readZipEntry(bytes, entry.path);
+      const target = await this.writeArchiveEntry(entry, data);
+      this.status = `Extracted to vault: ${target} (${formatBytes(data.length)})`;
+      new Notice(`Extracted to ${target}`);
+    } catch (error) {
+      this.statusIsError = true;
+      this.status = `Could not extract: ${(error as Error).message ?? String(error)}`;
+    } finally {
+      this.archiveBusy = false;
+      this.render();
+    }
+  }
+
+  private async extractAll(): Promise<void> {
+    if (!this.source || this.archiveBusy || !this.archiveEntries) return;
+    const files = this.archiveEntries.filter((entry) => !entry.isDirectory);
+    this.archiveBusy = true;
+    this.status = `Extracting ${files.length} files…`;
+    this.statusIsError = false;
+    this.render();
+    let extracted = 0;
+    try {
+      const bytes = await this.readSource(this.source);
+      for (const entry of files) {
+        const data = await readZipEntry(bytes, entry.path);
+        await this.writeArchiveEntry(entry, data);
+        extracted += 1;
+      }
+      this.status = `Extracted ${extracted} file${extracted === 1 ? '' : 's'} to ${this.defaultOutputFolder() || 'the archive folder'}`;
+      new Notice(`Extracted ${extracted} files`);
+    } catch (error) {
+      this.statusIsError = true;
+      this.status = `Extracted ${extracted} of ${files.length} files before an error: ${(error as Error).message ?? String(error)}`;
+    } finally {
+      this.archiveBusy = false;
+      this.render();
     }
   }
 

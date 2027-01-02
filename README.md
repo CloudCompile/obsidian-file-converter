@@ -26,6 +26,7 @@ An Obsidian mobile plugin that opens a converter page: pick a vault file or a de
 | Excel (`.xlsx`, `.xls`) | CSV, TSV, JSON, HTML table |
 | CSV, TSV, JSON | Excel workbook (`.xlsx`) |
 | RTF | plain text, HTML page |
+| ZIP | File listing (`.txt`, `.json`); contents are also listed on the page and can be extracted to the vault |
 | SRT | WebVTT, plain text |
 | WebVTT | SRT, plain text |
 | MP4, M4V, MOV, WEBM, MKV, MP3, M4A, AAC, OGG, OGA, OPUS, FLAC, WAV | MP3, WAV |
@@ -39,6 +40,7 @@ Notes:
 - YAML uses a practical subset: indentation-based maps and sequences, quoted and plain scalars, flow JSON arrays/objects, comments, and `|`/`>` blocks.
 - Word documents are read with mammoth (text, headings, lists, tables). Excel workbooks are read and written with SheetJS (first sheet only when reading; CSV/JSON become one sheet when writing).
 - PDF text extraction reads the page content streams directly with pdf-lib (no pdf.js worker, no dynamic script loading); text in simple Latin/WinAnsi-encoded PDFs comes out in order, while scanned or custom-encoded PDFs may come back empty or garbled.
+- ZIP files open a contents panel: each file can be extracted on its own, or all of them at once, into the vault folder chosen in the Save step (subfolders in the archive are kept).
 - RTF is stripped to its text (paragraph breaks, hex escapes and `\uN` characters are handled).
 
 ## Device files
